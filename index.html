@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16191c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Training">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Training</title>
+<style>
+/* VOICE: knapp, motivierend, wie eine Kreidetafel im Studio
+   IDEA: Trainingsbrett, das mitschreibt
+   PICTURE: das heutige Training und der Wochenfortschritt
+   COLOUR and TYPE: Kreide/Eisen, Hantelscheiben-Rot, System-Schrift (offline)
+   LAYOUT: eine Spalte, Tab-Leiste unten, Timer klebt oben im Training */
+:root{color-scheme:light dark;--bg:light-dark(#f1efe9,#16191c);--card:light-dark(#fff,#21262a);--ink:light-dark(#1b1d20,#eeece6);--mut:light-dark(#5f6368,#a3a8ad);--line:light-dark(#dedad1,#343c42);--red:#d93a2b;--ok:light-dark(#2f7d4f,#5cc28a);--soft:light-dark(#e9e5dc,#2a3036)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+h1,h2,h3,.cond{font-family:"Avenir Next Condensed","Arial Narrow",-apple-system,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:26px;margin:26px 0 6px}h3{font-size:19px}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:46px;border-radius:12px;border:0;padding:0 18px;font-weight:600;cursor:pointer;background:var(--red);color:#fff}
+.btn.g{background:var(--soft);color:var(--ink)}.btn.w{width:100%}
+.btn:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input.n{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+input.t,select{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.pill{display:inline-block;background:var(--soft);border-radius:999px;padding:3px 10px;font-size:13px;margin:2px 4px 2px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{background:none;border:0;min-height:60px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+nav.tabs button.on{color:var(--red);font-weight:600}
+nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<main id="view"></main>
+<nav class="tabs" id="tabs">
+ <button data-t="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Heute</button>
+ <button data-t="hist"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/></svg>Verlauf</button>
+ <button data-t="body"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Gewicht</button>
+ <button data-t="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Mehr</button>
+</nav>
+
+<style>
+.hero{padding:22px 0 6px}
+.ring{display:flex;gap:6px;margin-top:10px}
+.ring i{flex:1;height:10px;border-radius:5px;background:var(--line)}.ring i.on{background:var(--red)}
+.big{font-size:44px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mut)}
+.wk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wk button{background:var(--card);border:1.5px solid var(--line);border-radius:12px;min-height:64px;cursor:pointer;font-weight:600}
+.wk button.nx{border-color:var(--red)}
+.wk small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+</style>
+
+<style>
+.timer{position:sticky;top:0;z-index:15;background:var(--ink);color:var(--bg);padding-top:env(safe-area-inset-top);margin-top:calc(-1 * env(safe-area-inset-top))}
+.timer .wrap{display:flex;align-items:center;gap:8px;padding-block:8px}
+.tv{font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:32px;min-width:3em;font-variant-numeric:tabular-nums}
+.tv.run{color:var(--red)}
+.timer button{min-height:42px;border-radius:10px;border:0;padding:0 10px;white-space:nowrap;font-size:15px;font-weight:600;background:var(--red);color:#fff;cursor:pointer}
+.timer button.g{background:transparent;color:var(--bg);border:1.5px solid currentColor}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.ex.fin{background:var(--soft)}
+.ex .top{display:flex;gap:8px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.ex .nm{font-weight:650;font-size:17px}
+.ex.fin .nm{text-decoration:line-through;text-decoration-color:var(--red)}
+.ex .rx{font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-weight:700;font-size:19px;color:var(--red);white-space:nowrap}
+.ex .tip{color:var(--mut);font-size:14px;margin:4px 0 8px}
+.last{font-size:14px;background:var(--soft);border-radius:8px;padding:6px 10px;margin-bottom:8px}
+.last b{color:var(--red)}
+.sets{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 48px;gap:6px;align-items:center}
+.sets .h{font-size:12px;color:var(--mut);text-align:center}
+.sets .no{font-weight:600;color:var(--mut);text-align:center}
+.chk{width:48px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-size:20px;font-weight:700;color:var(--mut)}
+.chk.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tools button{min-height:38px;border-radius:9px;border:1px solid var(--line);background:transparent;padding:0 10px;font-size:14px;cursor:pointer}
+.mob{display:flex;align-items:center;gap:10px}
+.mob .chk{flex:none}
+.fig2{margin-top:10px;border-radius:12px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.fig2 svg{display:block;width:100%;height:auto;max-height:240px}
+.fig2 .b{stroke:var(--ink);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.fig2 .b2{stroke:var(--mut);stroke-width:6;stroke-linecap:round;fill:none;opacity:.55}
+.fig2 .hd{fill:var(--ink)}
+.fig2 .pr{stroke:var(--mut);stroke-width:4;fill:none;stroke-linecap:round}
+.fig2 .pf{fill:var(--line)}
+.fig2 .eq{stroke:var(--red);stroke-width:5;stroke-linecap:round;fill:none}
+.fig2 .cb{stroke:var(--red);stroke-width:1.5;stroke-dasharray:4 3;fill:none}
+.fig2 .eqf{fill:var(--red)}
+.fig2 .cap{padding:8px 12px;font-size:13px;color:var(--mut)}
+.fig2 a{color:var(--mut)}
+.vf{position:relative;padding-top:56.25%}.vf iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+</style>
+
+<style>
+.chart{width:100%;height:auto;display:block}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .ln{stroke:var(--red);stroke-width:2.5;fill:none;stroke-linejoin:round}
+.chart .tg{stroke:var(--ok);stroke-width:1.5;stroke-dasharray:5 4}
+.chart text{fill:var(--mut);font-size:11px}
+.chart circle{fill:var(--red)}
+.lst{list-style:none;margin:0;padding:0}
+.lst li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lst li:last-child{border:0}
+.lst .r{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.x{background:none;border:0;color:var(--mut);min-width:40px;min-height:40px;font-size:20px;cursor:pointer}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(92vw,460px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.opt{display:block;width:100%;text-align:left;min-height:48px;background:var(--bg);border:1px solid var(--line);border-radius:10px;margin:6px 0;padding:8px 12px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
