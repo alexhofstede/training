@@ -127,18 +127,15 @@ const EX={
 const SLOTS={push_h:"Brust – Drücken",push_i:"Obere Brust – Schrägbank",chest_iso:"Brust – Isolation",pull_v:"Rücken – Ziehen von oben",pull_h:"Rücken – Rudern",press_v:"Schulter – Drücken",delt_s:"Seitliche Schulter",delt_r:"Hintere Schulter",bi:"Bizeps",tri:"Trizeps",leg_k:"Beine – Kniebeuge/Presse",leg_h:"Beine – Hüfte/Beinbeuger",leg_iso:"Beine – Isolation",core:"Rumpf"};
 
 // Trainingsaufbau: [Slot, Sätze, minWdh, maxWdh, Pause s]
+// Trainingsaufbau: [Slot, Sätze, minWdh, maxWdh, Pause s, Priorität 1=wichtig … 4=fällt zuerst weg]
+// Die App kürzt das Training passend zur gewählten Zeit: erst Sätze der unwichtigsten Übungen, dann ganze Übungen.
 const DAYS={
- A:{n:"Training A",f:"Brust + Rücken + Schulter + Beine",k:[["push_h",3,8,12,90],["pull_v",3,8,12,90],["press_v",3,8,12,90],["pull_h",3,10,12,90],["leg_k",3,10,12,90],["delt_s",2,12,15,60],["core",2,10,15,45]]},
- B:{n:"Training B",f:"Obere Brust + Rücken + Arme",k:[["push_i",3,8,12,90],["pull_h",3,8,12,90],["chest_iso",2,12,15,60],["pull_v",3,8,12,90],["leg_h",3,10,12,90],["bi",2,10,15,60],["tri",2,10,15,60]]},
- C:{n:"Training C",f:"Schulter + Rücken + Beine",k:[["chest_iso",3,10,15,60],["pull_v",3,10,12,90],["delt_r",3,12,15,60],["leg_k",3,10,12,90],["leg_iso",2,12,15,60],["delt_s",3,12,15,60],["core",2,10,15,45]]}
+ A:{n:"Training A",f:"Brust + Rücken + Schulter + Beine",k:[["push_h",3,8,12,90,1],["pull_v",3,8,12,90,1],["press_v",3,8,12,90,2],["pull_h",3,10,12,90,2],["leg_k",3,10,12,90,2],["delt_s",2,12,15,60,3],["core",2,10,15,45,4]]},
+ B:{n:"Training B",f:"Obere Brust + Rücken + Arme",k:[["push_i",3,8,12,90,1],["pull_h",3,8,12,90,1],["pull_v",3,8,12,90,2],["leg_h",3,10,12,90,2],["chest_iso",2,12,15,60,3],["bi",2,10,15,60,3],["tri",2,10,15,60,3]]},
+ C:{n:"Training C",f:"Schulter + Rücken + Beine",k:[["pull_v",3,10,12,90,1],["leg_k",3,10,12,90,1],["chest_iso",3,10,15,60,2],["delt_r",3,12,15,60,2],["delt_s",3,12,15,60,3],["leg_iso",2,12,15,60,4],["core",2,10,15,45,4]]}
 };
-// Kurztraining 45 Min mit Supersätzen (A1/A2 abwechselnd, Pause nach dem Paar)
-DAYS.Q={n:"Kurztraining 45 Min",f:"Ganzkörper in Supersätzen",k:[["push_h",3,8,12,15],["pull_v",3,8,12,75],["press_v",3,10,12,15],["pull_h",3,10,12,75],["leg_k",3,10,12,15],["delt_s",3,12,15,75],["core",2,30,30,45]]};
-const QUICK={mob:[["rower","4 Min"],["catcow","8×"],["facepull_w","1×15"],["hipflex","20 s/Seite"]],
- k:["chestpress","latpull","shoulderpress_m","row_cable","legpress","lateral","plank"],lab:["A1","A2","B1","B2","C1","C2","Extra"],
- cool:[["doorpec","30 s/Seite"],["child","45 s"]]};
-// Aufwärmen: 1× Cardio + 2× Oberkörper + 1× Unterkörper; Cooldown: 1× Oberkörper + 1× Unterkörper
-const MOB={warm:[["o",2],["u",1]],cool:[["o",1],["u",1]]};
+// Zeitschätzung (Minuten): Umbauen/Einstellen je Übung nach Geräteart, Arbeitszeit je Satz inkl. Eintragen
+const TIME={setup:{M:1.5,K:1.5,KH:2,LH:3,KG:1,B:1},set:0.75,firstWarm:1.5,mob:1.5,factor:1.25,opts:[45,60,75]};
 
 const PHASES=[
  {from:1,to:6,n:"Phase 1 · Wiedereinstieg",d:"Fast nur Maschinen und Kabel. Technik und Gewöhnung, 2–3 Wdh. vor Versagen aufhören."},
