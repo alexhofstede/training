@@ -132,6 +132,14 @@ let wl=null;async function wake(){try{if("wakeLock" in navigator&&!wl){wl=await 
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.draft)wake();tick()});
 
 /* ---------- Training starten / beenden ---------- */
+function startQuick(){
+ const ph=phaseNo();
+ S.draft={w:"Q",ph,t0:Date.now(),
+  mob:QUICK.mob.map(([id,txt])=>({id,txt,done:false})),
+  k:DAYS.Q.k.map(([sl,s,r1,r2,rest],i)=>{const id=QUICK.k[i],rr=EX[id].rr||[r1,r2];const sg=suggest(id,s,rr[0],rr[1]);return {id,sl,s,r1:rr[0],r2:rr[1],rest,lab:QUICK.lab[i],sets:Array.from({length:s},()=>({kg:sg.kg,r:"",done:false}))}}),
+  cool:QUICK.cool.map(([id,txt])=>({id,txt,done:false}))};
+ save();wake();go("work");
+}
 function startWorkout(L){
  const ph=phaseNo(),d=(S.preview&&S.preview.L===L&&S.preview.ph===ph)?S.preview:gen(L,ph);
  S.draft={w:L,ph,t0:Date.now(),
@@ -145,9 +153,9 @@ function finishWorkout(){
  if(!items.length&&!confirmEmpty)return;
  const vol=items.reduce((a,x)=>a+x.sets.reduce((b,s)=>b+(EX[x.ex].t?0:s.kg*s.r),0),0);
  S.sessions.push({id:Date.now(),date:today(),w:d.w,ph:d.ph,min:Math.round((Date.now()-d.t0)/60000),items,mob:d.mob.concat(d.cool).filter(m=>m.done).length,mobIds:d.mob.concat(d.cool).filter(m=>m.done).map(m=>m.id),vol:Math.round(vol)});
- const order=["A","B","C"];S.next=order[(order.indexOf(d.w)+1)%3];S.draft=null;S.preview=null;save();stopT();
+ const order=["A","B","C"];if(d.w!=="Q")S.next=order[(order.indexOf(d.w)+1)%3];S.draft=null;S.preview=null;save();stopT();
  try{wl&&wl.release()}catch(e){}
- const wc=weekCount();modal(`<h3>Stark, Training ${esc(d.w)} erledigt! 💪</h3><p>${items.length} Übungen · ${items.reduce((a,x)=>a+x.sets.length,0)} Sätze · ${S.sessions[S.sessions.length-1].min} Min${vol?` · ${Math.round(vol).toLocaleString("de-DE")} kg bewegt`:""}</p>
+ const wc=weekCount();modal(`<h3>Stark, ${esc(DAYS[d.w].n)} erledigt! 💪</h3><p>${items.length} Übungen · ${items.reduce((a,x)=>a+x.sets.length,0)} Sätze · ${S.sessions[S.sessions.length-1].min} Min${vol?` · ${Math.round(vol).toLocaleString("de-DE")} kg bewegt`:""}</p>
  <p>${wc>=3?"Wochenziel geschafft – 3 von 3. Genau so.":`Diese Woche: ${wc} von 3. Nächstes Mal: Training ${S.next}.`}</p><button class="btn w" data-d="x">Weiter</button>`);
  dlg.onclick=ev=>{if(ev.target.closest("[data-d]")||ev.target===dlg)closeModal()};go("home");
 }
@@ -163,13 +171,13 @@ function vHome(){
  <h1>${wc>=3?"Woche geschafft!":wc===0?"Neue Woche, los geht's.":`Noch ${3-wc} ${3-wc===1?"Training":"Trainings"} diese Woche`}</h1>
  <div class="ring" aria-label="${wc} von 3 Trainings diese Woche">${[0,1,2].map(i=>`<i class="${i<wc?"on":""}"></i>`).join("")}</div>
  </section>
- ${S.draft?`<div class="card" style="border-color:var(--red)"><h3>Training ${esc(S.draft.w)} läuft</h3><p class="mut sm">Gestartet um ${new Date(S.draft.t0).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</p><button class="btn w" data-act="resume">Weitermachen</button></div>`:
+ ${S.draft?`<div class="card" style="border-color:var(--red)"><h3>${esc(DAYS[S.draft.w].n)} läuft</h3><p class="mut sm">Gestartet um ${new Date(S.draft.t0).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</p><button class="btn w" data-act="resume">Weitermachen</button></div>`:
  `<div class="card"><p class="mut sm" style="margin:0">Als Nächstes</p><h3 style="font-size:28px;margin:2px 0">${D.n}</h3><p class="mut sm" style="margin:0 0 10px">${esc(D.f)} · ca. 70 Min</p>
  <p class="sm" style="margin:0 0 6px"><b>Aufwärmen:</b> ${pv.mob.map(id=>esc(EX[id].n)).join(" · ")}</p>
  <ul class="lst sm">${pv.k.map(x=>`<li><span>${esc(EX[x.id].n)}</span><span class="r mut">${x.s}×${x.r1}–${x.r2}${EX[x.id].t?" s":""}</span></li>`).join("")}</ul>
  <p class="sm" style="margin:6px 0 12px"><b>Cooldown:</b> ${pv.cool.map(id=>esc(EX[id].n)).join(" · ")}</p>
  <div class="row"><button class="btn g" data-act="reroll" aria-label="Andere Übungen würfeln">🎲 Neu würfeln</button><button class="btn sp" data-act="start" data-l="${S.next}">Training starten</button></div></div>
- <p class="mut sm" style="margin:14px 0 4px">Anderes Training wählen:</p><div class="wk">${wk}</div>`}
+ <button class="btn g w" style="margin-top:12px" data-act="quick">⚡ Kurztraining 45 Min (Supersätze)</button><p class="mut sm" style="margin:14px 0 4px">Anderes Training wählen:</p><div class="wk">${wk}</div>`}
  <h2>Stand</h2>
  <div class="stats"><div><b>${S.sessions.length}</b><span>Trainings gesamt</span></div><div><b>${streak()}</b><span>Wochen in Folge mit 3×</span></div>
  <div><b>${lb?fk(lb.kg):"–"}</b><span>${lb?(lb.kg>S.goal?`noch ${fk(lb.kg-S.goal)} kg bis ${S.goal}`:"Ziel erreicht!"):"kg – noch nicht erfasst"}</span></div></div>
@@ -179,7 +187,7 @@ function vHome(){
 }
 function exCard(x,i){
  const e=EX[x.id],tm=!!e.t,fin=x.sets.every(s=>s.done);const sg=suggest(x.id,x.s,x.r1,x.r2);const lt=lastTxt(x.id);
- return `<div class="ex ${fin?"fin":""}" data-i="${i}"><div class="top"><span class="nm">${esc(e.n)}</span><span class="rx">${x.sets.length}×${x.r1}–${x.r2}${tm?" s":""}</span></div>
+ return `<div class="ex ${fin?"fin":""}" data-i="${i}"><div class="top"><span class="nm">${x.lab?`<span class="pill" style="background:var(--red);color:#fff">${esc(x.lab)}</span>`:""}${esc(e.n)}</span><span class="rx">${x.sets.length}×${x.r1}–${x.r2}${tm?" s":""}</span></div>
  <p class="tip">${esc(e.tip)}</p>${lt?`<div class="last">${esc(lt)}<br>${sg.msg}</div>`:`<div class="last">${sg.msg}</div>`}
  <div class="sets"><span></span><span class="h">${tm?"Zusatz kg":"kg"}</span><span class="h">${tm?"Sekunden":"Wdh."}</span><span></span>
  ${x.sets.map((s,j)=>`<span class="no">${j+1}</span><input class="n" inputmode="decimal" data-f="kg" data-j="${j}" value="${esc(s.kg)}" placeholder="–"><input class="n" inputmode="numeric" data-f="r" data-j="${j}" value="${esc(s.r)}" placeholder="${x.r2}"><button class="chk ${s.done?"on":""}" data-act="set" data-j="${j}" aria-pressed="${s.done}" aria-label="Satz ${j+1} erledigt">✓</button>`).join("")}</div>
@@ -196,7 +204,7 @@ function vWork(){
  return `<div class="timer"><div class="wrap"><span class="tv" id="tv">0:00</span><span class="sp"></span><button data-act="t" data-s="60">60 s</button><button data-act="t" data-s="90">90 s</button><button data-act="t" data-s="120">2 min</button><button class="g" data-act="tstop" aria-label="Timer stoppen">■</button></div></div>
  <div class="wrap"><section class="hero" style="padding-top:16px"><p class="mut sm" style="margin:0">${esc(phaseInfo(d.ph).n)}</p><h1>${esc(pd2.n)}</h1><p class="mut sm" style="margin:4px 0 0">${done} von ${all} Kraftsätzen erledigt</p></section>
  <h2>1 · Aufwärmen + Mobility</h2><p class="mut sm" style="margin:0">ca. 10 Minuten, locker</p>${d.mob.map((m,i)=>mobCard(m,"mob",i)).join("")}
- <h2>2 · Krafttraining</h2><p class="mut sm" style="margin:0">Pause startet automatisch beim Abhaken. Nach dem letzten Satz: 2–3 Wdh. hätten noch gehen müssen.</p>${d.k.map(exCard).join("")}
+ <h2>2 · Krafttraining</h2><p class="mut sm" style="margin:0">${d.w==="Q"?"Supersätze: A1 und A2 abwechselnd, Pause erst nach dem Paar. ":""}Pause startet automatisch beim Abhaken. Nach dem letzten Satz: 2–3 Wdh. hätten noch gehen müssen.</p>${d.k.map(exCard).join("")}
  <h2>3 · Cooldown + Mobility</h2><p class="mut sm" style="margin:0">8–10 Minuten</p>${d.cool.map((m,i)=>mobCard(m,"cool",i)).join("")}
  <div style="margin:24px 0"><button class="btn w" data-act="finish">Training beenden & speichern</button><button class="btn g w" style="margin-top:10px" data-act="cancel">Training verwerfen</button></div></div>`;
 }
@@ -256,6 +264,7 @@ V.addEventListener("click",e=>{
  const b=e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act,c=b.closest(".ex");
  if(a==="start"){if(S.draft){toast("Es läuft schon ein Training");go("work");return}startWorkout(b.dataset.l);return}
  if(a==="resume"){go("work");return}
+ if(a==="quick"){startQuick();return}
  if(a==="pick"){S.next=b.dataset.l;S.preview=null;save();render();return}
  if(a==="reroll"){const p=preview();const av=new Set([...p.k.map(x=>x.id),...p.mob,...p.cool]);S.preview=gen(S.next,phaseNo(),av);save();render();toast("Neue Übungen gewürfelt");return}
  if(a==="t"){startT(+b.dataset.s);return}

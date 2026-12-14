@@ -132,6 +132,11 @@ const DAYS={
  B:{n:"Training B",f:"Obere Brust + Rücken + Arme",k:[["push_i",3,8,12,90],["pull_h",3,8,12,90],["chest_iso",2,12,15,60],["pull_v",3,8,12,90],["leg_h",3,10,12,90],["bi",2,10,15,60],["tri",2,10,15,60]]},
  C:{n:"Training C",f:"Schulter + Rücken + Beine",k:[["chest_iso",3,10,15,60],["pull_v",3,10,12,90],["delt_r",3,12,15,60],["leg_k",3,10,12,90],["leg_iso",2,12,15,60],["delt_s",3,12,15,60],["core",2,10,15,45]]}
 };
+// Kurztraining 45 Min mit Supersätzen (A1/A2 abwechselnd, Pause nach dem Paar)
+DAYS.Q={n:"Kurztraining 45 Min",f:"Ganzkörper in Supersätzen",k:[["push_h",3,8,12,15],["pull_v",3,8,12,75],["press_v",3,10,12,15],["pull_h",3,10,12,75],["leg_k",3,10,12,15],["delt_s",3,12,15,75],["core",2,30,30,45]]};
+const QUICK={mob:[["rower","4 Min"],["catcow","8×"],["facepull_w","1×15"],["hipflex","20 s/Seite"]],
+ k:["chestpress","latpull","shoulderpress_m","row_cable","legpress","lateral","plank"],lab:["A1","A2","B1","B2","C1","C2","Extra"],
+ cool:[["doorpec","30 s/Seite"],["child","45 s"]]};
 // Aufwärmen: 1× Cardio + 2× Oberkörper + 1× Unterkörper; Cooldown: 1× Oberkörper + 1× Unterkörper
 const MOB={warm:[["o",2],["u",1]],cool:[["o",1],["u",1]]};
 
