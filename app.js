@@ -147,7 +147,7 @@ function tick(){const el=document.getElementById("tv");const r=Math.max(0,Math.c
 function startT(s){tEnd=Date.now()+s*1000;clearInterval(tIv);tIv=setInterval(tick,250);tick()}
 function stopT(){tEnd=0;clearInterval(tIv);tIv=null;tick()}
 let wl=null;async function wake(){try{if("wakeLock" in navigator&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>wl=null)}}catch(e){}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.draft)wake();tick()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){autoCheck();if(S.draft)wake()}tick()});
 
 /* ---------- Training starten / beenden ---------- */
 function startWorkout(L){
@@ -158,18 +158,32 @@ function startWorkout(L){
   cool:d.cool.map(id=>({id,txt:EX[id].d,done:false}))};
  S.preview=null;save();wake();go("work");
 }
-function finishWorkout(){
- const d=S.draft,items=d.k.map(x=>({ex:x.id,sets:x.sets.filter(s=>s.done).map(s=>({kg:num(s.kg)||0,r:num(s.r)||0}))})).filter(x=>x.sets.length);
+function finishWorkout(opt){
+ opt=opt||{};const d=S.draft,items=d.k.map(x=>({ex:x.id,sets:x.sets.filter(s=>s.done).map(s=>({kg:num(s.kg)||0,r:num(s.r)||0}))})).filter(x=>x.sets.length);
  if(!items.length&&!confirmEmpty)return;
  const vol=items.reduce((a,x)=>a+x.sets.reduce((b,s)=>b+(EX[x.ex].t?0:s.kg*s.r),0),0);
- S.sessions.push({id:Date.now(),date:today(),w:d.w,ph:d.ph,min:Math.round((Date.now()-d.t0)/60000),items,mob:d.mob.concat(d.cool).filter(m=>m.done).length,est:d.est||0,T:d.T||0,mobIds:d.mob.concat(d.cool).filter(m=>m.done).map(m=>m.id),vol:Math.round(vol)});
- const order=["A","B","C"];if(d.w!=="Q")S.next=order[(order.indexOf(d.w)+1)%3];S.draft=null;S.preview=null;save();stopT();
+ const st=new Date(d.t0),mins=opt.min!=null?opt.min:Math.max(1,Math.round(((opt.end||Date.now())-d.t0)/60000));
+ S.sessions.push({id:Date.now(),date:st.getFullYear()+"-"+pad(st.getMonth()+1)+"-"+pad(st.getDate()),w:d.w,ph:d.ph,min:mins,auto:!!opt.auto,items,mob:d.mob.concat(d.cool).filter(m=>m.done).length,est:d.est||0,T:d.T||0,mobIds:d.mob.concat(d.cool).filter(m=>m.done).map(m=>m.id),vol:Math.round(vol)});
+ S.sessions.sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:p.id-q.id);const order=["A","B","C"];if(d.w!=="Q")S.next=order[(order.indexOf(d.w)+1)%3];S.draft=null;S.preview=null;save();stopT();
  try{wl&&wl.release()}catch(e){}
- const wc=weekCount();modal(`<h3>Stark, ${esc(dn(d.w))} erledigt! 💪</h3><p>${items.length} Übungen · ${items.reduce((a,x)=>a+x.sets.length,0)} Sätze · ${S.sessions[S.sessions.length-1].min} Min${vol?` · ${Math.round(vol).toLocaleString("de-DE")} kg bewegt`:""}</p>
+ const wc=weekCount();modal(`${opt.auto?`<p class="mut sm" style="margin:0 0 6px">${esc(opt.auto)}</p>`:""}<h3>Stark, ${esc(dn(d.w))} erledigt! 💪</h3><p>${items.length} Übungen · ${items.reduce((a,x)=>a+x.sets.length,0)} Sätze · ${S.sessions[S.sessions.length-1].min} Min${vol?` · ${Math.round(vol).toLocaleString("de-DE")} kg bewegt`:""}</p>
  <p>${wc>=3?"Wochenziel geschafft – 3 von 3. Genau so.":`Diese Woche: ${wc} von 3. Nächstes Mal: Training ${S.next}.`}</p><button class="btn w" data-d="x">Weiter</button>`);
  dlg.onclick=ev=>{if(ev.target.closest("[data-d]")||ev.target===dlg)closeModal()};go("home");
 }
 const confirmEmpty=true;
+const IDLE=45*60000;
+function touch(){if(S.draft)S.draft.last=Date.now()}
+function allDone(){const d=S.draft;return d&&d.k.every(x=>x.sets.every(s=>s.done))&&d.cool.every(m=>m.done)}
+function autoCheck(){
+ const d=S.draft;if(!d)return;const now=Date.now(),any=d.k.some(x=>x.sets.some(s=>s.done));
+ if(d.last&&now-d.last>IDLE){if(any)finishWorkout({end:d.last+60000,auto:"Automatisch beendet – du warst länger als 45 Min inaktiv. Gezählt bis zu deiner letzten Eingabe."});else{S.draft=null;save();render()}return}
+ if(!d.last&&now-d.t0>3*3600000){
+  modal(`<h3>Training noch offen</h3><p class="sm">Dein ${esc(dn(d.w))} vom ${new Date(d.t0).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} wurde nicht beendet. Wie lange hast du ungefähr trainiert?</p><div class="row"><input class="n" id="amin" inputmode="numeric" value="${d.est||60}" style="flex:1"><span>Min</span></div><div class="row" style="margin-top:12px"><button class="btn g" data-d="drop">Verwerfen</button><span class="sp"></span><button class="btn" data-d="ok">Speichern</button></div>`);
+  dlg.onclick=ev=>{const b=ev.target.closest("[data-d]");if(!b)return;closeModal();if(b.dataset.d==="drop"){S.draft=null;save();go("home");return}
+   finishWorkout({min:Math.max(1,num(document.getElementById("amin").value)||d.est||60)})};
+ }
+}
+
 
 /* ---------- Views ---------- */
 function vHome(){
@@ -225,7 +239,7 @@ function vHist(){
  if(!histEx||!ids.includes(histEx))histEx=ids[0]||"";
  let ex="";if(histEx){const pts=[],rows=[];S.sessions.forEach(s=>{const it=s.items.find(i=>i.ex===histEx);if(!it)return;const top=Math.max(...it.sets.map(x=>EX[histEx].t?x.r:x.kg));pts.push([pd(s.date).getTime(),top]);rows.push(`<li><span>${fmtD(s.date)}</span><span class="r">${it.sets.map(x=>(x.kg?fk(x.kg)+"×":"")+x.r).join(" · ")}</span></li>`)});
   ex=`<select id="hsel" aria-label="Übung wählen">${ids.map(id=>`<option value="${id}" ${id===histEx?"selected":""}>${esc(EX[id].n)}</option>`).join("")}</select><p class="mut sm" style="margin:8px 0 0">${EX[histEx].t?"Längste Zeit (s)":"Höchstes Gewicht (kg)"} pro Training</p>${chart(pts,{label:"Übungsverlauf"})}<ul class="lst">${rows.reverse().slice(0,10).join("")}</ul>`}
- const list=S.sessions.slice().reverse().map(s=>`<li><div><b>Training ${esc(s.w)}</b><div class="mut sm">${fmtD(s.date)} · ${s.min} Min · ${s.items.length} Übungen${s.vol?` · ${s.vol.toLocaleString("de-DE")} kg`:""}</div></div><button class="x r" data-act="delsess" data-id="${s.id}" aria-label="Training löschen">×</button></li>`).join("");
+ const list=S.sessions.slice().reverse().map(s=>`<li><div><b>${esc(dn(s.w))}</b><div class="mut sm">${fmtD(s.date)} · ${s.min} Min · ${s.items.length} Übungen${s.vol?` · ${s.vol.toLocaleString("de-DE")} kg`:""}</div></div><span class="r"><button class="x" data-act="editsess" data-id="${s.id}" aria-label="Training bearbeiten">✎</button><button class="x" data-act="delsess" data-id="${s.id}" aria-label="Training löschen">×</button></span></li>`).join("");
  return `<div class="wrap"><section class="hero"><h1>Verlauf</h1></section>
  ${S.sessions.length?`<div class="card"><h3>Fortschritt pro Übung</h3><div style="margin-top:8px">${ex}</div></div><div class="card"><h3>Alle Trainings</h3><ul class="lst">${list}</ul></div>`:`<div class="card"><p>Noch keine Trainings gespeichert. Nach dem ersten Training siehst du hier deinen Fortschritt.</p></div>`}</div>`;
 }
@@ -282,12 +296,12 @@ V.addEventListener("click",e=>{
  if(a==="t"){startT(+b.dataset.s);return}
  if(a==="tstop"){stopT();return}
  if(a==="media"){toggleMedia(c.querySelector(".fig2"),b.dataset.id);return}
- if(a==="mob"){const m=S.draft[c.dataset.sec][+c.dataset.i];m.done=!m.done;save();b.classList.toggle("on",m.done);c.classList.toggle("fin",m.done);b.setAttribute("aria-pressed",m.done);return}
- if(a==="set"){const x=S.draft.k[+c.dataset.i],j=+b.dataset.j,s=x.sets[j];s.done=!s.done;
+ if(a==="mob"){const m=S.draft[c.dataset.sec][+c.dataset.i];m.done=!m.done;touch();save();if(allDone()){finishWorkout({auto:"Alle Übungen erledigt – Training automatisch gespeichert."});return}b.classList.toggle("on",m.done);c.classList.toggle("fin",m.done);b.setAttribute("aria-pressed",m.done);return}
+ if(a==="set"){const x=S.draft.k[+c.dataset.i],j=+b.dataset.j,s=x.sets[j];s.done=!s.done;touch();
   if(s.done){if(s.r===""){s.r=String(x.r2);c.querySelector(`input[data-f=r][data-j="${j}"]`).value=s.r}if(s.kg===""&&j>0&&x.sets[j-1].kg!==""){s.kg=x.sets[j-1].kg;c.querySelector(`input[data-f=kg][data-j="${j}"]`).value=s.kg}
    if(j<x.sets.length-1&&x.sets[j+1].kg===""&&s.kg!==""){x.sets[j+1].kg=s.kg;c.querySelector(`input[data-f=kg][data-j="${j+1}"]`).value=s.kg}
    startT(x.rest)}
-  save();b.classList.toggle("on",s.done);b.setAttribute("aria-pressed",s.done);c.classList.toggle("fin",x.sets.every(z=>z.done));
+  save();if(s.done&&allDone()){finishWorkout({auto:"Alle Übungen erledigt – Training automatisch gespeichert."});return}b.classList.toggle("on",s.done);b.setAttribute("aria-pressed",s.done);c.classList.toggle("fin",x.sets.every(z=>z.done));
   const done=S.draft.k.reduce((q,y)=>q+y.sets.filter(z=>z.done).length,0),all=S.draft.k.reduce((q,y)=>q+y.sets.length,0);const p=V.querySelector(".hero .mut.sm:last-child");if(p)p.textContent=`${done} von ${all} Kraftsätzen erledigt`;return}
  if(a==="addset"){const x=S.draft.k[+c.dataset.i];const l=x.sets[x.sets.length-1];x.sets.push({kg:l?l.kg:"",r:"",done:false});save();rerenderCard(c);return}
  if(a==="rmset"){const x=S.draft.k[+c.dataset.i];x.sets.pop();save();rerenderCard(c);return}
@@ -302,6 +316,11 @@ V.addEventListener("click",e=>{
   if(!v||v<30||v>300){toast("Bitte ein gültiges Gewicht eingeben");return}
   S.body=S.body.filter(x=>x.d!==dt);S.body.push({d:dt,kg:v});S.body.sort((p,q)=>p.d<q.d?-1:1);save();render();toast("Gewicht gespeichert");return}
  if(a==="bdel"){S.body=S.body.filter(x=>x.d!==b.dataset.d);save();render();return}
+ if(a==="editsess"){const s=S.sessions.find(x=>x.id===+b.dataset.id);if(!s)return;
+  modal(`<h3>Training bearbeiten</h3><label class="sm mut" for="emin">Dauer in Minuten</label><input class="n" id="emin" inputmode="numeric" value="${s.min}"><label class="sm mut" for="edate" style="display:block;margin-top:10px">Datum</label><input class="t" type="date" id="edate" value="${s.date}"><div class="row" style="margin-top:12px"><button class="btn g" data-d="no">Abbrechen</button><span class="sp"></span><button class="btn" data-d="ok">Speichern</button></div>`);
+  dlg.onclick=ev=>{const d=ev.target.closest("[data-d]");if(ev.target===dlg||(d&&d.dataset.d==="no")){closeModal();return}if(!d)return;
+   const m=num(document.getElementById("emin").value);if(!m||m<1||m>400){toast("Bitte gültige Minuten eingeben");return}
+   s.min=Math.round(m);s.auto=false;const dt=document.getElementById("edate").value;if(dt)s.date=dt;S.sessions.sort((p,q)=>p.date<q.date?-1:p.date>q.date?1:p.id-q.id);save();closeModal();render();toast("Training gespeichert")};return}
  if(a==="delsess"){const id=+b.dataset.id;modal(`<h3>Training löschen?</h3><div class="row"><button class="btn g" data-d="no">Abbrechen</button><span class="sp"></span><button class="btn" data-d="yes">Löschen</button></div>`);
   dlg.onclick=ev=>{const d=ev.target.closest("[data-d]");if(ev.target===dlg||(d&&d.dataset.d==="no")){closeModal();return}if(d){S.sessions=S.sessions.filter(s=>s.id!==id);save();closeModal();render()}};return}
  if(a==="ssave"){const st=document.getElementById("sstart").value;if(st)S.start=st;S.phase=+document.getElementById("sph").value;const g=num(document.getElementById("sgoal").value);if(g)S.goal=g;save();render();toast("Gespeichert");return}
@@ -327,6 +346,7 @@ async function exportData(){
 }
 
 render();
+autoCheck();
 if(S.draft)wake();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
