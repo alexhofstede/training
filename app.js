@@ -1,6 +1,8 @@
 {
 /* ---------- Speicher ---------- */
-const KEY="gymapp-v1";
+const KEY="gymapp-v1",VERSION="7 · 15.12.2026";
+const EQN={M:"Maschine",K:"Kabel",KH:"Kurzhantel",LH:"Langhantel",KG:"Körpergewicht",B:"Band"};
+const ring=(n,of)=>{const C=2*Math.PI*38,p=Math.min(1,n/of);return `<svg class="ringsvg" viewBox="0 0 92 92" aria-hidden="true"><circle class="bg" cx="46" cy="46" r="38" fill="none" stroke-width="9"/><circle class="fg" cx="46" cy="46" r="38" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}" transform="rotate(-90 46 46)"/><text x="46" y="53" text-anchor="middle" font-size="22">${n}/${of}</text></svg>`};
 const pad=n=>String(n).padStart(2,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const pd=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
@@ -157,6 +159,7 @@ function startWorkout(L){
   k:d.k.map(x=>{const sg=suggest(x.id,x.s,x.r1,x.r2);return Object.assign({},x,{sets:Array.from({length:x.s},()=>({kg:sg.kg,r:"",done:false}))})}),
   cool:d.cool.map(id=>({id,txt:EX[id].d,done:false}))};
  S.preview=null;save();wake();go("work");
+ if(S.watch)setTimeout(()=>{location.href="shortcuts://run-shortcut?name="+encodeURIComponent(S.watchName||"Gym Watch")},300);
 }
 function finishWorkout(opt){
  opt=opt||{};const d=S.draft,items=d.k.map(x=>({ex:x.id,sets:x.sets.filter(s=>s.done).map(s=>({kg:num(s.kg)||0,r:num(s.r)||0}))})).filter(x=>x.sets.length);
@@ -190,19 +193,17 @@ function vHome(){
  const ph=phaseNo(),pi=phaseInfo(ph),wc=weekCount(),lb=lastBody();
  const pv=S.draft?null:preview(),D=DAYS[S.next];
  const wk=["A","B","C"].map(L=>`<button data-act="pick" data-l="${L}" class="${S.next===L?"nx":""}">${DAYS[L].n}<small>${esc(DAYS[L].f)}</small></button>`).join("");
- return `<div class="wrap"><section class="hero">
- <p class="mut sm" style="margin:0 0 4px">Woche ${week()} · ${esc(pi.n)}</p>
- <h1>${wc>=3?"Woche geschafft!":wc===0?"Neue Woche, los geht's.":`Noch ${3-wc} ${3-wc===1?"Training":"Trainings"} diese Woche`}</h1>
- <div class="ring" aria-label="${wc} von 3 Trainings diese Woche">${[0,1,2].map(i=>`<i class="${i<wc?"on":""}"></i>`).join("")}</div>
- </section>
- ${S.draft?`<div class="card" style="border-color:var(--red)"><h3>${esc(dn(S.draft.w))} läuft</h3><p class="mut sm">Gestartet um ${new Date(S.draft.t0).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</p><button class="btn w" data-act="resume">Weitermachen</button></div>`:
- `<p class="mut sm" style="margin:6px 0 6px">Wie viel Zeit hast du?</p><div class="tchips">${TIME.opts.map(t=>`<button data-act="time" data-t="${t}" class="${(S.time||60)===t?"on":""}" aria-pressed="${(S.time||60)===t}">${t} Min</button>`).join("")}</div>
- <div class="card"><p class="mut sm" style="margin:0">Als Nächstes</p><h3 style="font-size:28px;margin:2px 0">${D.n}</h3><p class="mut sm" style="margin:0 0 10px">${esc(D.f)} · <b style="color:var(--ink)">ca. ${pv.est} Min</b> inkl. Aufwärmen</p>
- <p class="sm" style="margin:0 0 6px"><b>Aufwärmen:</b> ${pv.mob.map(id=>esc(EX[id].n)).join(" · ")}</p>
- <ul class="lst sm">${pv.k.map(x=>`<li><span>${esc(EX[x.id].n)}</span><span class="r mut">${x.s}×${x.r1}–${x.r2}${EX[x.id].t?" s":""}</span></li>`).join("")}</ul>
- <p class="sm" style="margin:6px 0 12px"><b>Cooldown:</b> ${pv.cool.map(id=>esc(EX[id].n)).join(" · ")}</p>
- <div class="row"><button class="btn g" data-act="reroll" aria-label="Andere Übungen würfeln">🎲 Neu würfeln</button><button class="btn sp" data-act="start" data-l="${S.next}">Training starten</button></div></div>
- <p class="mut sm" style="margin:14px 0 4px">Anderes Training wählen:</p><div class="wk">${wk}</div>`}
+ const hh=new Date().getHours(),greet=hh<11?"Guten Morgen":hh<18?"Hallo":"Guten Abend";
+ return `<div class="wrap"><div class="top-h"><div><p class="mut sm" style="margin:0">${greet}, Alex</p><h1>Training</h1></div><span class="pill">Woche ${week()} · Phase ${ph}</span></div>
+ <div class="wkcard">${ring(wc,3)}<div><h1>${wc>=3?"Woche geschafft! 🔥":wc===0?"Neue Woche, los geht's":`Noch ${3-wc} ${3-wc===1?"Training":"Trainings"}`}</h1><p>${wc>=3?"3 von 3 – stark. Alles darüber ist Bonus.":"Ziel: 3 Trainings pro Woche"}${streak()?` · ${streak()} ${streak()===1?"Woche":"Wochen"} in Folge`:""}</p></div></div>
+ ${S.draft?`<div class="card" style="box-shadow:inset 0 0 0 2px var(--red),var(--sh)"><div class="nx-h"><div><p class="mut sm" style="margin:0">Läuft gerade</p><h3 style="font-size:24px;margin-top:2px">${esc(dn(S.draft.w))}</h3></div><span class="estb">seit ${new Date(S.draft.t0).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</span></div><div class="row" style="margin-top:14px"><button class="btn g" data-act="finish">Beenden</button><button class="btn sp" data-act="resume">Weitermachen</button></div></div>`:
+ `<h2>Wie viel Zeit hast du?</h2><div class="tchips">${TIME.opts.map(t=>`<button data-act="time" data-t="${t}" class="${(S.time||60)===t?"on":""}" aria-pressed="${(S.time||60)===t}">${t} Min</button>`).join("")}</div>
+ <div class="card"><div class="nx-h"><div><p class="mut sm" style="margin:0">Als Nächstes</p><h3 style="font-size:26px;margin-top:2px">${D.n}</h3><p class="mut sm" style="margin:2px 0 0">${esc(D.f)}</p></div><span class="estb">≈ ${pv.est} Min</span></div>
+ <p class="mobl"><b>Aufwärmen</b> ${pv.mob.map(id=>esc(EX[id].n)).join(" · ")}</p>
+ <ul class="exl">${pv.k.map(x=>`<li><span class="nmx">${esc(EX[x.id].n)}<br><span class="eqp">${EQN[EX[x.id].eq]||""}</span></span><span class="sx">${x.s}×${x.r1}–${x.r2}${EX[x.id].t?" s":""}</span></li>`).join("")}</ul>
+ <p class="mobl" style="margin-bottom:14px"><b>Cooldown</b> ${pv.cool.map(id=>esc(EX[id].n)).join(" · ")}</p>
+ <div class="row"><button class="btn g" data-act="reroll" aria-label="Andere Übungen würfeln">🎲 Würfeln</button><button class="btn sp" data-act="start" data-l="${S.next}">Training starten</button></div></div>
+ <p class="mut sm" style="margin:16px 0 6px">Anderes Training wählen</p><div class="wk">${wk}</div>`}
  <h2>Stand</h2>
  <div class="stats"><div><b>${S.sessions.length}</b><span>Trainings gesamt</span></div><div><b>${streak()}</b><span>Wochen in Folge mit 3×</span></div>
  <div><b>${lb?fk(lb.kg):"–"}</b><span>${lb?(lb.kg>S.goal?`noch ${fk(lb.kg-S.goal)} kg bis ${S.goal}`:"Ziel erreicht!"):"kg – noch nicht erfasst"}</span></div></div>
@@ -213,7 +214,7 @@ function vHome(){
 function exCard(x,i){
  const e=EX[x.id],tm=!!e.t,fin=x.sets.every(s=>s.done);const sg=suggest(x.id,x.s,x.r1,x.r2);const lt=lastTxt(x.id);
  return `<div class="ex ${fin?"fin":""}" data-i="${i}"><div class="top"><span class="nm">${x.lab?`<span class="pill" style="background:var(--red);color:#fff">${esc(x.lab)}</span>`:""}${esc(e.n)}</span><span class="rx">${x.sets.length}×${x.r1}–${x.r2}${tm?" s":""}</span></div>
- <p class="tip">${esc(e.tip)}</p>${lt?`<div class="last">${esc(lt)}<br>${sg.msg}</div>`:`<div class="last">${sg.msg}</div>`}
+ <div class="meta"><span class="eqp">${EQN[e.eq]||""}</span><span class="eqp">${x.rest} s Pause</span></div><p class="tip">${esc(e.tip)}</p>${lt?`<div class="last">${esc(lt)}<br>${sg.msg}</div>`:`<div class="last">${sg.msg}</div>`}
  <div class="sets"><span></span><span class="h">${tm?"Zusatz kg":"kg"}</span><span class="h">${tm?"Sekunden":"Wdh."}</span><span></span>
  ${x.sets.map((s,j)=>`<span class="no">${j+1}</span><input class="n" inputmode="decimal" data-f="kg" data-j="${j}" value="${esc(s.kg)}" placeholder="–"><input class="n" inputmode="numeric" data-f="r" data-j="${j}" value="${esc(s.r)}" placeholder="${x.r2}"><button class="chk ${s.done?"on":""}" data-act="set" data-j="${j}" aria-pressed="${s.done}" aria-label="Satz ${j+1} erledigt">✓</button>`).join("")}</div>
  <div class="tools"><button data-act="media" data-id="${x.id}">▶ Animation</button><button data-act="swap">⇄ Tauschen</button><button data-act="addset">+ Satz</button>${x.sets.length>1?`<button data-act="rmset">− Satz</button>`:""}</div>
@@ -226,12 +227,12 @@ function mobCard(m,sec,i){const e=EX[m.id];
 function vWork(){
  const d=S.draft;if(!d)return vHome();const pd2={n:dn(d.w)};
  const done=d.k.reduce((a,x)=>a+x.sets.filter(s=>s.done).length,0),all=d.k.reduce((a,x)=>a+x.sets.length,0);
- return `<div class="timer"><div class="wrap"><span class="tv" id="tv">0:00</span><span class="sp"></span><button data-act="t" data-s="60">60 s</button><button data-act="t" data-s="90">90 s</button><button data-act="t" data-s="120">2 min</button><button class="g" data-act="tstop" aria-label="Timer stoppen">■</button></div></div>
+ return `<div class="timer"><div class="wrap"><span class="tv" id="tv">0:00</span><span class="sp"></span><button data-act="t" data-s="60">60 s</button><button data-act="t" data-s="90">90 s</button><button data-act="t" data-s="120">2 min</button><button class="g" data-act="tstop" aria-label="Timer stoppen">■</button></div><div class="pbar"><i id="pbar" style="width:${all?Math.round(done/all*100):0}%"></i></div></div>
  <div class="wrap"><section class="hero" style="padding-top:16px"><p class="mut sm" style="margin:0">${esc(phaseInfo(d.ph).n)}</p><h1>${esc(pd2.n)}</h1>${d.est?`<p class="mut sm" style="margin:4px 0 0">Geplant ca. ${d.est} Min · fertig gegen ${new Date(d.t0+d.est*60000).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</p>`:""}<p class="mut sm" style="margin:4px 0 0">${done} von ${all} Kraftsätzen erledigt</p></section>
- <h2>1 · Aufwärmen + Mobility</h2><p class="mut sm" style="margin:0">ca. 10 Minuten, locker</p>${d.mob.map((m,i)=>mobCard(m,"mob",i)).join("")}
- <h2>2 · Krafttraining</h2><p class="mut sm" style="margin:0">Pause startet automatisch beim Abhaken. Nach dem letzten Satz: 2–3 Wdh. hätten noch gehen müssen.</p>${d.k.map(exCard).join("")}
- <h2>3 · Cooldown + Mobility</h2><p class="mut sm" style="margin:0">8–10 Minuten</p>${d.cool.map((m,i)=>mobCard(m,"cool",i)).join("")}
- <div style="margin:24px 0"><button class="btn w" data-act="finish">Training beenden & speichern</button><button class="btn g w" style="margin-top:10px" data-act="cancel">Training verwerfen</button></div></div>`;
+ <div class="sec"><h2>Aufwärmen</h2><span class="mut sm">locker</span></div>${d.mob.map((m,i)=>mobCard(m,"mob",i)).join("")}
+ <div class="sec"><h2>Kraft</h2><span class="mut sm">Pause startet beim Abhaken</span></div>${d.k.map(exCard).join("")}
+ <div class="sec"><h2>Cooldown</h2><span class="mut sm">dehnen</span></div>${d.cool.map((m,i)=>mobCard(m,"cool",i)).join("")}
+ <div style="margin:28px 0"><button class="btn w" data-act="finish">Training beenden</button><button class="btn g w" style="margin-top:10px" data-act="cancel">Training verwerfen</button></div></div>`;
 }
 let histEx="";
 function vHist(){
@@ -264,6 +265,9 @@ function vSet(){
  <label class="sm mut" for="sph" style="display:block;margin-top:10px">Phase</label><select id="sph"><option value="0" ${!S.phase?"selected":""}>Automatisch nach Woche (jetzt Woche ${week()})</option>${PHASES.map((p,i)=>`<option value="${i+1}" ${S.phase===i+1?"selected":""}>${esc(p.n)}</option>`).join("")}</select>
  <label class="sm mut" for="sgoal" style="display:block;margin-top:10px">Zielgewicht kg</label><input class="t" id="sgoal" inputmode="decimal" value="${fk(S.goal)}">
  <button class="btn w" style="margin-top:12px" data-act="ssave">Speichern</button></div>
+ <div class="card"><h3>Apple Watch</h3><p class="sm" style="margin:6px 0 10px">Startet beim Trainingsstart über einen Kurzbefehl automatisch „Krafttraining“ auf deiner Watch. So zählen Herzfrequenz, Kalorien und Ringe. Einrichtung: Kurzbefehle-App → + → Aktion „Training starten“ → Training „Traditionelles Krafttraining“ → Kurzbefehl so benennen wie unten.</p>
+ <label class="row" style="gap:10px;margin-bottom:10px"><input type="checkbox" id="won" ${S.watch?"checked":""} style="width:24px;height:24px;accent-color:var(--red)"><span>Beim Start Watch-Training öffnen</span></label>
+ <label class="sm mut" for="wname">Name des Kurzbefehls</label><input class="t" id="wname" value="${esc(S.watchName||"Gym Watch")}"><button class="btn g w" style="margin-top:10px" data-act="wsave">Speichern</button></div>
  <div class="card"><h3>Zeitplanung</h3><p class="sm" style="margin:6px 0 0">Die App rechnet pro Übung Umbauen und Einstellen (Maschine 1,5 Min, Kurzhantel 2, Langhantel 3), ca. 45 s pro Satz plus Pause. Darauf kommt ein Puffer für Warten und Eintragen. Diesen Puffer lernt sie aus deinen echten Trainingszeiten: aktuell <b>×${fk(Math.round(factor()*100)/100)}</b>${S.sessions.filter(s=>s.est).length<2?" (Startwert, wird nach 2 Trainings angepasst)":""}. Passt die Zeit nicht, kürzt sie zuerst Sätze, dann die unwichtigsten Übungen. Brust und Rücken bleiben immer drin.</p></div>
  <h2>So entstehen deine Trainings</h2><p class="sm" style="margin:0">Jedes Training hat feste Bausteine (z. B. „Brust – Drücken“). Für jeden Baustein wählt die App aus der Datenbank die Übung, die du am längsten nicht gemacht hast. So wechseln die Übungen ständig, kommen aber regelmäßig wieder, damit du dich steigern kannst. Mit 🎲 würfelst du vor dem Start neu, mit ⇄ tauschst du im Training einzelne Übungen.</p>${struct}
  <h2>Übungsdatenbank</h2><p class="mut sm" style="margin:0 0 6px">${Object.keys(EX).length} Übungen. P1–P3 = Phasen, in denen die Übung vorkommt. Ausgegraut = in deiner aktuellen Phase nicht dabei.</p>${grp}
@@ -271,7 +275,8 @@ function vSet(){
  <div class="card"><h3>Datensicherung</h3><p class="mut sm" style="margin:6px 0 10px">Deine Daten liegen nur auf diesem Gerät. Mach ab und zu ein Backup (z. B. in iCloud Drive speichern).</p>
  <div class="row"><button class="btn" data-act="exp">Backup erstellen</button><label class="btn g" style="display:inline-flex;align-items:center">Backup laden<input type="file" id="imp" accept="application/json,.json" hidden></label></div></div>
  <div class="card"><h3>Als App installieren</h3><p class="sm" style="margin:6px 0 0">iPhone: In Safari Teilen-Symbol → „Zum Home-Bildschirm“. PC: In Edge „…“ → Apps → „Diese Website als App installieren“.</p></div>
- <button class="btn g w" style="margin:10px 0 30px" data-act="wipe">Alle Daten löschen</button></div>`;
+ <button class="btn g w" style="margin:10px 0 10px" data-act="upd">Nach Update suchen</button>
+ <button class="btn g w" style="margin:0 0 10px" data-act="wipe">Alle Daten löschen</button><p class="mut sm" style="text-align:center;margin:6px 0 30px">Version ${VERSION}</p></div>`;
 }
 function render(){
  openFigs.clear();
@@ -302,14 +307,16 @@ V.addEventListener("click",e=>{
    if(j<x.sets.length-1&&x.sets[j+1].kg===""&&s.kg!==""){x.sets[j+1].kg=s.kg;c.querySelector(`input[data-f=kg][data-j="${j+1}"]`).value=s.kg}
    startT(x.rest)}
   save();if(s.done&&allDone()){finishWorkout({auto:"Alle Übungen erledigt – Training automatisch gespeichert."});return}b.classList.toggle("on",s.done);b.setAttribute("aria-pressed",s.done);c.classList.toggle("fin",x.sets.every(z=>z.done));
-  const done=S.draft.k.reduce((q,y)=>q+y.sets.filter(z=>z.done).length,0),all=S.draft.k.reduce((q,y)=>q+y.sets.length,0);const p=V.querySelector(".hero .mut.sm:last-child");if(p)p.textContent=`${done} von ${all} Kraftsätzen erledigt`;return}
+  const done=S.draft.k.reduce((q,y)=>q+y.sets.filter(z=>z.done).length,0),all=S.draft.k.reduce((q,y)=>q+y.sets.length,0);const p=V.querySelector(".hero .mut.sm:last-child");if(p)p.textContent=`${done} von ${all} Kraftsätzen erledigt`;const pb=document.getElementById("pbar");if(pb)pb.style.width=Math.round(done/all*100)+"%";return}
  if(a==="addset"){const x=S.draft.k[+c.dataset.i];const l=x.sets[x.sets.length-1];x.sets.push({kg:l?l.kg:"",r:"",done:false});save();rerenderCard(c);return}
  if(a==="rmset"){const x=S.draft.k[+c.dataset.i];x.sets.pop();save();rerenderCard(c);return}
  if(a==="swap"){swapDialog(+c.dataset.i);return}
  if(a==="finish"){const n=S.draft.k.reduce((q,y)=>q+y.sets.filter(z=>z.done).length,0);
   if(!n){modal(`<h3>Noch kein Satz abgehakt</h3><p>Trotzdem beenden? Es wird dann nichts gespeichert.</p><div class="row"><button class="btn g" data-d="no">Zurück</button><span class="sp"></span><button class="btn" data-d="yes">Verwerfen</button></div>`);
    dlg.onclick=ev=>{const d=ev.target.closest("[data-d]");if(ev.target===dlg||(d&&d.dataset.d==="no")){closeModal();return}if(d){S.draft=null;save();stopT();closeModal();go("home")}};return}
-  finishWorkout();return}
+  const d0=S.draft,end=(d0.last&&Date.now()-d0.last>10*60000)?d0.last+60000:Date.now(),m0=Math.max(1,Math.round((end-d0.t0)/60000));
+  modal(`<h3>Training beenden</h3><p class="mut sm" style="margin:0 0 12px">Stimmt die Dauer? Falls du später auf Beenden tippst, hier korrigieren.</p><label class="sm mut" for="fmin">Dauer in Minuten</label><input class="n" id="fmin" inputmode="numeric" value="${m0}"><div class="row" style="margin-top:14px"><button class="btn g" data-d="no">Zurück</button><span class="sp"></span><button class="btn" data-d="ok">Speichern</button></div>`);
+  dlg.onclick=ev=>{const b2=ev.target.closest("[data-d]");if(!b2)return;if(b2.dataset.d==="no"){closeModal();return}const m=num(document.getElementById("fmin").value);if(!m||m<1||m>400){toast("Bitte gültige Minuten eingeben");return}closeModal();finishWorkout({min:Math.round(m)})};return}
  if(a==="cancel"){modal(`<h3>Training verwerfen?</h3><p>Alle Eingaben dieses Trainings gehen verloren.</p><div class="row"><button class="btn g" data-d="no">Behalten</button><span class="sp"></span><button class="btn" data-d="yes">Verwerfen</button></div>`);
   dlg.onclick=ev=>{const d=ev.target.closest("[data-d]");if(ev.target===dlg||(d&&d.dataset.d==="no")){closeModal();return}if(d){S.draft=null;save();stopT();closeModal();go("home")}};return}
  if(a==="qkg"||a==="bsave"){const v=num(document.getElementById(a==="qkg"?"qkg":"bkg").value);const dt=a==="bsave"?document.getElementById("bd").value||today():today();
@@ -325,6 +332,8 @@ V.addEventListener("click",e=>{
   dlg.onclick=ev=>{const d=ev.target.closest("[data-d]");if(ev.target===dlg||(d&&d.dataset.d==="no")){closeModal();return}if(d){S.sessions=S.sessions.filter(s=>s.id!==id);save();closeModal();render()}};return}
  if(a==="ssave"){const st=document.getElementById("sstart").value;if(st)S.start=st;S.phase=+document.getElementById("sph").value;const g=num(document.getElementById("sgoal").value);if(g)S.goal=g;save();render();toast("Gespeichert");return}
  if(a==="exp"){exportData();return}
+ if(a==="wsave"){S.watch=document.getElementById("won").checked;S.watchName=document.getElementById("wname").value.trim()||"Gym Watch";save();toast("Gespeichert");return}
+ if(a==="upd"){(async()=>{try{const r=await navigator.serviceWorker?.getRegistration();if(r)await r.update();const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()})();return}
  if(a==="wipe"){modal(`<h3>Wirklich alles löschen?</h3><p>Trainings, Gewicht und Einstellungen werden gelöscht. Mach vorher ein Backup.</p><div class="row"><button class="btn g" data-d="no">Abbrechen</button><span class="sp"></span><button class="btn" data-d="yes">Alles löschen</button></div>`);
   dlg.onclick=ev=>{const d=ev.target.closest("[data-d]");if(ev.target===dlg||(d&&d.dataset.d==="no")){closeModal();return}if(d){try{localStorage.removeItem(KEY)}catch(err){}load();closeModal();go("home")}};return}
 });
